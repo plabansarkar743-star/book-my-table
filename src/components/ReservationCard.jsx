@@ -28,12 +28,10 @@ export default function ReservationCard({ reservation, table, onCancel, isCustom
           <Users size={14} />
           <span>{reservation.partySize} guests</span>
         </div>
-        {table && (
-          <div className="res-detail">
-            <span>🪑</span>
-            <span>Table {table.number} · {table.location}</span>
-          </div>
-        )}
+        <div className="res-detail">
+          <span>🪑</span>
+          <span>{table ? `Table ${table.number} · ${table.location}` : 'Table removed'}</span>
+        </div>
         {!isCustomerView && (
           <>
             <div className="res-detail">

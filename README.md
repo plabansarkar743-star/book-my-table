@@ -65,14 +65,14 @@ Book_my_table/
 │   └── favicon.svg
 ├── src/
 │   ├── context/
-│   │   └── AppContext.jsx       # Global state (useReducer + Context API)
+│   │   ├── appState.js          # Context, ACTIONS, and useApp hook
+│   │   └── AppContext.jsx       # Global state provider (useReducer + Context API)
 │   ├── data/
 │   │   └── initialData.js       # Seed data: tables, reservations, menu, restaurant info
-│   ├── hooks/
-│   │   └── useLocalStorage.js   # localStorage persistence hook
 │   ├── utils/
 │   │   └── helpers.js           # Date/time helpers, availability checker, status colors
 │   ├── components/
+│   │   ├── AdminGuard.jsx       # PIN protection wrapper for admin routes
 │   │   ├── Navbar.jsx / .css    # Responsive navbar with mobile drawer
 │   │   ├── Modal.jsx            # Reusable modal with backdrop
 │   │   ├── Toast.jsx            # Toast notification system

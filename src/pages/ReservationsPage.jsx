@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Search, Calendar, Users, Clock, ChevronRight, CheckCircle } from 'lucide-react';
-import { useApp } from '../context/AppContext';
-import { ACTIONS } from '../context/AppContext';
+import { useApp, ACTIONS } from '../context/appState';
 import {
-  getAvailableTables, generateTimeSlots, todayStr, formatDate, formatTime,
+  getAvailableTables, isTableAvailable, generateTimeSlots, todayStr, formatDate, formatTime,
 } from '../utils/helpers';
 import { restaurantInfo } from '../data/initialData';
 import TableCard from '../components/TableCard';
@@ -19,7 +18,6 @@ export default function ReservationsPage() {
   const [step, setStep] = useState(0);
   const [lookupEmail, setLookupEmail] = useState('');
   const [lookupResult, setLookupResult] = useState(null);
-  const [confirmedId, setConfirmedId] = useState(null);
 
   // Search criteria
   const [criteria, setCriteria] = useState({
@@ -43,16 +41,35 @@ export default function ReservationsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
 
-  const timeSlots = generateTimeSlots(restaurantInfo.openingTime, restaurantInfo.closingTime);
-  const availableTables = getAvailableTables(
-    state.tables, state.reservations,
-    criteria.date, criteria.time, criteria.partySize, criteria.duration
-  );
+  const allTimeSlots = generateTimeSlots(restaurantInfo.openingTime, restaurantInfo.closingTime);
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  const timeSlots = criteria.date === todayStr()
+    ? allTimeSlots.filter((slot) => {
+        const [h, m] = slot.split(':').map(Number);
+        return h * 60 + m > nowMins;
+      })
+    : allTimeSlots;
+  const effectiveTime = timeSlots.includes(criteria.time) ? criteria.time : (timeSlots[0] || '');
+
+  const availableTables = effectiveTime
+    ? getAvailableTables(
+        state.tables, state.reservations,
+        criteria.date, effectiveTime, criteria.partySize, criteria.duration
+      )
+    : [];
 
   const handleSearch = () => {
-    if (!criteria.date || !criteria.time) {
-      addToast('Please select date and time.', 'warning');
+    if (!criteria.date) {
+      addToast('Please select a date.', 'warning');
       return;
+    }
+    if (!effectiveTime) {
+      addToast('No time slots remain for today. Please select a future date.', 'warning');
+      return;
+    }
+    if (effectiveTime !== criteria.time) {
+      setCriteria((p) => ({ ...p, time: effectiveTime }));
     }
     setStep(1);
   };
@@ -74,27 +91,34 @@ export default function ReservationsPage() {
     e.preventDefault();
     const errs = validate();
     if (Object.keys(errs).length) { setErrors(errs); return; }
+    if (!isTableAvailable(selectedTable.id, criteria.date, effectiveTime, criteria.duration, state.reservations)) {
+      addToast('That table is no longer available for this slot. Please choose another.', 'warning');
+      setStep(1);
+      return;
+    }
     setErrors({});
     setIsSubmitting(true);
 
     setTimeout(() => {
-      const payload = { ...form, ...criteria, tableId: selectedTable.id };
+      const payload = { ...form, ...criteria, time: effectiveTime, tableId: selectedTable.id };
       dispatch({ type: ACTIONS.ADD_RESERVATION, payload });
-      // Get the id of the just-added reservation
-      const newId = state.reservations.length; // we'll use a different approach
-      setConfirmedId(form.customerEmail);
       setStep(3);
       setIsSubmitting(false);
       addToast('Reservation submitted! We will confirm shortly.', 'success');
     }, 800);
   };
 
-  const handleLookup = (e) => {
-    e.preventDefault();
+  const runLookup = (email) => {
+    const normalized = email.trim().toLowerCase();
     const results = state.reservations.filter(
-      (r) => r.customerEmail.toLowerCase() === lookupEmail.toLowerCase()
+      (r) => r.customerEmail.toLowerCase() === normalized
     );
     setLookupResult(results);
+  };
+
+  const handleLookup = (e) => {
+    e.preventDefault();
+    runLookup(lookupEmail);
   };
 
   const handleCancel = (id) => {
@@ -107,8 +131,8 @@ export default function ReservationsPage() {
   const resetFlow = () => {
     setStep(0);
     setSelectedTable(null);
+    setErrors({});
     setForm({ customerName: '', customerEmail: '', customerPhone: '', specialRequests: '' });
-    setConfirmedId(null);
     setCriteria({ date: todayStr(), time: '19:00', partySize: 2, duration: 90 });
   };
 
@@ -162,11 +186,16 @@ export default function ReservationsPage() {
                   </div>
                   <div className="form-group">
                     <label className="form-label"><Clock size={13} /> Time</label>
-                    <select className="form-select" value={criteria.time}
-                      onChange={(e) => setCriteria((p) => ({ ...p, time: e.target.value }))}>
-                      {timeSlots.map((t) => (
-                        <option key={t} value={t}>{formatTime(t)}</option>
-                      ))}
+                    <select className="form-select" value={effectiveTime}
+                      onChange={(e) => setCriteria((p) => ({ ...p, time: e.target.value }))}
+                      disabled={timeSlots.length === 0}>
+                      {timeSlots.length === 0 ? (
+                        <option value="">No slots remaining today</option>
+                      ) : (
+                        timeSlots.map((t) => (
+                          <option key={t} value={t}>{formatTime(t)}</option>
+                        ))
+                      )}
                     </select>
                   </div>
                   <div className="form-group">
@@ -201,7 +230,7 @@ export default function ReservationsPage() {
                   <div>
                     <h2>Select a Table</h2>
                     <p className="text-muted">
-                      {formatDate(criteria.date)} · {formatTime(criteria.time)} · {criteria.partySize} guests
+                      {formatDate(criteria.date)} · {formatTime(effectiveTime)} · {criteria.partySize} guests
                     </p>
                   </div>
                   <button className="btn btn-ghost" onClick={() => setStep(0)}>← Change Search</button>
@@ -279,7 +308,7 @@ export default function ReservationsPage() {
                   <h3>Booking Summary</h3>
                   <div className="summary-items">
                     <div className="summary-item"><span>Date</span><strong>{formatDate(criteria.date)}</strong></div>
-                    <div className="summary-item"><span>Time</span><strong>{formatTime(criteria.time)}</strong></div>
+                    <div className="summary-item"><span>Time</span><strong>{formatTime(effectiveTime)}</strong></div>
                     <div className="summary-item"><span>Duration</span><strong>{criteria.duration} min</strong></div>
                     <div className="summary-item"><span>Guests</span><strong>{criteria.partySize}</strong></div>
                     <div className="summary-item"><span>Table</span><strong>Table {selectedTable.number}</strong></div>
@@ -298,13 +327,13 @@ export default function ReservationsPage() {
                 <p>Thank you! Your reservation request has been received. We&apos;ll confirm via email shortly.</p>
                 <div className="confirmed-details">
                   <div className="summary-item"><span>Date</span><strong>{formatDate(criteria.date)}</strong></div>
-                  <div className="summary-item"><span>Time</span><strong>{formatTime(criteria.time)}</strong></div>
+                  <div className="summary-item"><span>Time</span><strong>{formatTime(effectiveTime)}</strong></div>
                   <div className="summary-item"><span>Table</span><strong>Table {selectedTable?.number}</strong></div>
                   <div className="summary-item"><span>Guests</span><strong>{criteria.partySize}</strong></div>
                 </div>
                 <div className="confirmed-actions">
                   <button className="btn btn-primary" onClick={resetFlow}>Make Another Reservation</button>
-                  <button className="btn btn-secondary" onClick={() => { setActiveTab('mybookings'); setLookupEmail(form.customerEmail); }}>
+                  <button className="btn btn-secondary" onClick={() => { setActiveTab('mybookings'); setLookupEmail(form.customerEmail); runLookup(form.customerEmail); }}>
                     View My Bookings
                   </button>
                 </div>

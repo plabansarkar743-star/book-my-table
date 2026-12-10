@@ -8,6 +8,7 @@ import MenuPage from './pages/MenuPage';
 import AdminPage from './pages/AdminPage';
 import AdminTablesPage from './pages/AdminTablesPage';
 import AdminReservationsPage from './pages/AdminReservationsPage';
+import AdminGuard from './components/AdminGuard';
 import './App.css';
 
 export default function App() {
@@ -21,9 +22,9 @@ export default function App() {
               <Route path="/" element={<LandingPage />} />
               <Route path="/reservations" element={<ReservationsPage />} />
               <Route path="/menu" element={<MenuPage />} />
-              <Route path="/admin" element={<AdminPage />} />
-              <Route path="/admin/tables" element={<AdminTablesPage />} />
-              <Route path="/admin/reservations" element={<AdminReservationsPage />} />
+              <Route path="/admin" element={<AdminGuard><AdminPage /></AdminGuard>} />
+              <Route path="/admin/tables" element={<AdminGuard><AdminTablesPage /></AdminGuard>} />
+              <Route path="/admin/reservations" element={<AdminGuard><AdminReservationsPage /></AdminGuard>} />
               {/* 404 fallback */}
               <Route path="*" element={
                 <div className="page" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: '1rem', minHeight: '100vh' }}>

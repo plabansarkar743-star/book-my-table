@@ -1,5 +1,5 @@
-import { CheckCircle, XCircle, Info, AlertTriangle, X } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { CheckCircle, XCircle, Info, AlertTriangle } from 'lucide-react';
+import { useApp } from '../context/appState';
 
 const icons = {
   success: <CheckCircle size={18} />,

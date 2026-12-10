@@ -1,65 +1,18 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck, LayoutDashboard, CalendarDays, Table2, TrendingUp, Clock, Users, CheckCircle } from 'lucide-react';
-import { useApp } from '../context/AppContext';
-import { restaurantInfo } from '../data/initialData';
-import { todayStr, getTodayReservations, getOccupancyPercent, formatTime } from '../utils/helpers';
+import { CalendarDays, Table2, TrendingUp, Clock, Users } from 'lucide-react';
+import { useApp } from '../context/appState';
+import { getTodayReservations, getOccupancyPercent, formatTime } from '../utils/helpers';
 import StatusBadge from '../components/StatusBadge';
 import './AdminPage.css';
 
 export default function AdminPage() {
   const { state } = useApp();
-  const [pin, setPin] = useState('');
-  const [authenticated, setAuthenticated] = useState(false);
-  const [pinError, setPinError] = useState('');
-
-  const handlePinSubmit = (e) => {
-    e.preventDefault();
-    if (pin === restaurantInfo.adminPin) {
-      setAuthenticated(true);
-      setPinError('');
-    } else {
-      setPinError('Incorrect PIN. Please try again.');
-      setPin('');
-    }
-  };
-
-  if (!authenticated) {
-    return (
-      <div className="page admin-lock-page">
-        <div className="admin-lock-card glass-card animate-scale-in">
-          <div className="admin-lock-icon">
-            <ShieldCheck size={32} />
-          </div>
-          <h2>Admin Access</h2>
-          <p className="text-muted">Enter your admin PIN to access the management panel.</p>
-          <form className="admin-pin-form" onSubmit={handlePinSubmit}>
-            <input
-              type="password"
-              className="form-input admin-pin-input"
-              placeholder="Enter PIN"
-              value={pin}
-              maxLength={6}
-              onChange={(e) => setPin(e.target.value)}
-              autoFocus
-            />
-            {pinError && <span className="form-error">{pinError}</span>}
-            <button type="submit" className="btn btn-primary w-full">
-              Access Dashboard
-            </button>
-          </form>
-          <p className="admin-pin-hint">Default PIN: <code>1234</code></p>
-        </div>
-      </div>
-    );
-  }
 
   // ── Dashboard ────────────────────────────────────────────────
   const todayRes = getTodayReservations(state.reservations);
   const pendingCount = state.reservations.filter((r) => r.status === 'pending').length;
   const seatedCount = state.tables.filter((t) => t.status === 'occupied').length;
   const occupancy = getOccupancyPercent(state.tables);
-  const totalRevenue = state.reservations.filter((r) => r.status === 'completed').length * 2200; // avg estimate
 
   const kpis = [
     { icon: <CalendarDays size={22} />, value: todayRes.length, label: "Today's Reservations", color: 'rgba(59,130,246,0.15)', iconColor: '#3b82f6' },
@@ -128,7 +81,7 @@ export default function AdminPage() {
                       <div className="admin-upcoming-info">
                         <div className="admin-upcoming-name">{r.customerName}</div>
                         <div className="admin-upcoming-meta">
-                          {r.partySize} guests · Table {table?.number || '?'}
+                          {r.partySize} guests · {table ? `Table ${table.number}` : 'Table removed'}
                         </div>
                       </div>
                       <StatusBadge status={r.status} size="xs" />

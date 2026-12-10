@@ -1,4 +1,4 @@
-import { generateId } from '../utils/helpers';
+import { formatLocalDate, generateId } from '../utils/helpers';
 
 export const restaurantInfo = {
   name: 'Book My Table',
@@ -18,7 +18,7 @@ export const initialTables = [
   { id: 't3', number: 3, capacity: 4, status: 'available', location: 'Main Hall', posX: 35, posY: 10 },
   { id: 't4', number: 4, capacity: 4, status: 'available', location: 'Main Hall', posX: 50, posY: 10 },
   { id: 't5', number: 5, capacity: 4, status: 'available', location: 'Main Hall', posX: 65, posY: 10 },
-  { id: 't6', number: 6, capacity: 6, status: 'available', location: 'Centre', posX: 10, posY: 40 },
+  { id: 't6', number: 6, capacity: 6, status: 'occupied', location: 'Centre', posX: 10, posY: 40 },
   { id: 't7', number: 7, capacity: 6, status: 'available', location: 'Centre', posX: 30, posY: 40 },
   { id: 't8', number: 8, capacity: 6, status: 'maintenance', location: 'Centre', posX: 50, posY: 40 },
   { id: 't9', number: 9, capacity: 8, status: 'available', location: 'Private', posX: 70, posY: 40 },
@@ -28,7 +28,7 @@ export const initialTables = [
 ];
 
 const today = new Date();
-const fmt = (d) => d.toISOString().split('T')[0];
+const fmt = (d) => formatLocalDate(d);
 const tomorrow = new Date(today); tomorrow.setDate(today.getDate() + 1);
 const dayAfter = new Date(today); dayAfter.setDate(today.getDate() + 2);
 

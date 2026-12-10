@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Edit2, Trash2, Save, X, ArrowLeft } from 'lucide-react';
-import { useApp, ACTIONS } from '../context/AppContext';
+import { Plus, Edit2, Trash2, Save, ArrowLeft } from 'lucide-react';
+import { useApp, ACTIONS } from '../context/appState';
+import { todayStr } from '../utils/helpers';
 import TableCard from '../components/TableCard';
 import FloorPlan from '../components/FloorPlan';
 import Modal from '../components/Modal';
@@ -33,19 +34,33 @@ export default function AdminTablesPage() {
   };
 
   const handleSave = () => {
-    if (!formData.number || !formData.capacity) {
-      addToast('Please fill in all required fields.', 'warning');
+    const tableNumber = Number(formData.number);
+    const capacity = Number(formData.capacity);
+    if (!Number.isInteger(tableNumber) || tableNumber < 1) {
+      addToast('Please enter a valid table number (1 or higher).', 'warning');
       return;
     }
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 20) {
+      addToast('Seating capacity must be between 1 and 20.', 'warning');
+      return;
+    }
+    const duplicate = state.tables.some(
+      (t) => t.number === tableNumber && t.id !== editingTable?.id
+    );
+    if (duplicate) {
+      addToast(`Table ${tableNumber} already exists.`, 'warning');
+      return;
+    }
+    const payload = { ...formData, number: tableNumber, capacity };
     if (editingTable) {
-      dispatch({ type: ACTIONS.UPDATE_TABLE, payload: { id: editingTable.id, ...formData } });
-      addToast(`Table ${formData.number} updated.`, 'success');
+      dispatch({ type: ACTIONS.UPDATE_TABLE, payload: { id: editingTable.id, ...payload } });
+      addToast(`Table ${tableNumber} updated.`, 'success');
     } else {
       dispatch({
         type: ACTIONS.ADD_TABLE,
-        payload: { ...formData, posX: 10, posY: 10 },
+        payload: { ...payload, posX: 10, posY: 10 },
       });
-      addToast(`Table ${formData.number} added.`, 'success');
+      addToast(`Table ${tableNumber} added.`, 'success');
     }
     setModalOpen(false);
   };
@@ -152,7 +167,7 @@ export default function AdminTablesPage() {
             <FloorPlan
               tables={state.tables}
               reservations={state.reservations}
-              selectedDate={new Date().toISOString().split('T')[0]}
+              selectedDate={todayStr()}
               selectedTime={null}
             />
           </div>

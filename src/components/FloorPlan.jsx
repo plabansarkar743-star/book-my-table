@@ -1,10 +1,10 @@
 import { Users, MapPin } from 'lucide-react';
-import StatusBadge from './StatusBadge';
 import './FloorPlan.css';
 
 export default function FloorPlan({ tables, reservations, selectedDate, selectedTime, onTableClick }) {
   const getTableStatus = (table) => {
     if (table.status === 'maintenance') return 'maintenance';
+    if (!selectedTime && table.status === 'occupied') return 'occupied';
     const isOccupied = reservations.some((r) => {
       if (r.tableId !== table.id) return false;
       if (r.date !== selectedDate) return false;

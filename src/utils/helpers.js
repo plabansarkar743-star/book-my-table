@@ -31,9 +31,19 @@ export const formatTime = (timeStr) => {
 };
 
 /**
- * Get today's date as YYYY-MM-DD string
+ * Format a Date object as YYYY-MM-DD in local time
  */
-export const todayStr = () => new Date().toISOString().split('T')[0];
+export const formatLocalDate = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+/**
+ * Get today's date as YYYY-MM-DD string (local time)
+ */
+export const todayStr = () => formatLocalDate(new Date());
 
 /**
  * Check if a table is available for a given date/time/duration
@@ -63,8 +73,18 @@ export const isTableAvailable = (tableId, date, time, duration = 90, reservation
  * Get available tables for given criteria
  */
 export const getAvailableTables = (tables, reservations, date, time, partySize, duration = 90) => {
+  const isToday = date === todayStr();
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  const [rHour, rMin] = time.split(':').map(Number);
+  const rStart = rHour * 60 + rMin;
+  const rEnd = rStart + duration;
+
   return tables.filter((table) => {
     if (table.status === 'maintenance') return false;
+    if (table.status === 'occupied' && isToday && rStart < nowMins + 90 && rEnd > nowMins) {
+      return false;
+    }
     if (table.capacity < partySize) return false;
     return isTableAvailable(table.id, date, time, duration, reservations);
   });

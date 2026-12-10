@@ -1,7 +1,7 @@
-import { Calendar, Clock, Users, Phone, Mail, ChevronRight } from 'lucide-react';
+import { Calendar, Clock, Users, Phone, Mail } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 import { formatDate, formatTime } from '../utils/helpers';
-import { ACTIONS, useApp } from '../context/AppContext';
+import { ACTIONS, useApp } from '../context/appState';
 
 export default function AdminReservationRow({ reservation, table }) {
   const { dispatch, addToast } = useApp();
@@ -45,7 +45,7 @@ export default function AdminReservationRow({ reservation, table }) {
           <span><Calendar size={12} />{formatDate(reservation.date)}</span>
           <span><Clock size={12} />{formatTime(reservation.time)}</span>
           <span><Users size={12} />{reservation.partySize} guests</span>
-          {table && <span>🪑 Table {table.number}</span>}
+          <span>🪑 {table ? `Table ${table.number}` : 'Table removed'}</span>
         </div>
 
         <StatusBadge status={reservation.status} />

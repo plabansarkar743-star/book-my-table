@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Filter, ArrowLeft, Trash2 } from 'lucide-react';
-import { useApp, ACTIONS } from '../context/AppContext';
+import { Search, ArrowLeft, Trash2 } from 'lucide-react';
+import { useApp, ACTIONS } from '../context/appState';
 import AdminReservationRow from '../components/AdminReservationRow';
 import '../components/AdminReservationRow.css';
 import './AdminReservationsPage.css';

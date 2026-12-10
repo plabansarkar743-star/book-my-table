@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { UtensilsCrossed, Star, Clock, MapPin, ArrowRight, Award, ChefHat, Sparkles } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useApp } from '../context/appState';
 import { restaurantInfo } from '../data/initialData';
 import './LandingPage.css';
 
