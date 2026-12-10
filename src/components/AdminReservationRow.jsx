@@ -57,6 +57,12 @@ export default function AdminReservationRow({ reservation, table }) {
         </div>
       )}
 
+      {reservation.preOrder?.items?.length > 0 && (
+        <div className="admin-res-special">
+          🍽️ Pre-order ({reservation.preOrder.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}) — ₹{reservation.preOrder.total.toLocaleString('en-IN')}
+        </div>
+      )}
+
       {buttons.length > 0 && (
         <div className="admin-res-actions">
           {buttons.map((b) => (

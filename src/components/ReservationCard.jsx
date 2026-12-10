@@ -50,6 +50,14 @@ export default function ReservationCard({ reservation, table, onCancel, isCustom
             <span className="res-special">{reservation.specialRequests}</span>
           </div>
         )}
+        {reservation.preOrder?.items?.length > 0 && (
+          <div className="res-detail res-detail-full">
+            <span>🍽️</span>
+            <span>
+              Pre-order: {reservation.preOrder.items.reduce((s, i) => s + i.quantity, 0)} items (₹{reservation.preOrder.total.toLocaleString('en-IN')})
+            </span>
+          </div>
+        )}
       </div>
 
       {canCancel && onCancel && (

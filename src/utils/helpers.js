@@ -138,3 +138,16 @@ export const generateTimeSlots = (openingTime = '11:00', closingTime = '23:00', 
   }
   return slots;
 };
+
+/**
+ * Calculate cart / pre-order subtotal, 18% GST, and total
+ */
+export const calculateOrderTotals = (items = []) => {
+  const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const gst = Math.round(subtotal * 0.18);
+  return {
+    subtotal,
+    gst,
+    total: subtotal + gst,
+  };
+};

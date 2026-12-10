@@ -1,11 +1,14 @@
 import { Link, NavLink } from 'react-router-dom';
 import { useState, useEffect } from 'react';
-import { UtensilsCrossed, Menu, X, ShieldCheck } from 'lucide-react';
+import { UtensilsCrossed, Menu, X, ShieldCheck, ShoppingBag } from 'lucide-react';
+import { useApp } from '../context/appState';
 import './Navbar.css';
 
 export default function Navbar() {
+  const { state } = useApp();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const cartCount = state.cart.reduce((sum, item) => sum + item.quantity, 0);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
@@ -47,7 +50,12 @@ export default function Navbar() {
 
         {/* Right Actions */}
         <div className="navbar-actions">
-          <Link to="/admin" className="btn btn-secondary btn-sm">
+          <Link to="/menu" className="navbar-cart-btn" aria-label="View menu cart">
+            <ShoppingBag size={15} />
+            <span>Cart</span>
+            {cartCount > 0 && <span className="navbar-cart-count">{cartCount}</span>}
+          </Link>
+          <Link to="/admin" className="btn btn-sm navbar-admin-btn">
             <ShieldCheck size={15} /> Admin
           </Link>
           <Link to="/reservations" className="btn btn-primary btn-sm">
@@ -76,6 +84,11 @@ export default function Navbar() {
               </NavLink>
             </li>
           ))}
+          <li>
+            <Link to="/menu" className="navbar-drawer-link" onClick={() => setOpen(false)}>
+              Cart {cartCount > 0 ? `(${cartCount})` : ''}
+            </Link>
+          </li>
           <li>
             <Link to="/admin" className="navbar-drawer-link" onClick={() => setOpen(false)}>
               Admin Panel
