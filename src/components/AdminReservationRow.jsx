@@ -3,7 +3,7 @@ import StatusBadge from './StatusBadge';
 import { formatDate, formatTime } from '../utils/helpers';
 import { ACTIONS, useApp } from '../context/appState';
 
-export default function AdminReservationRow({ reservation, table }) {
+export default function AdminReservationRow({ reservation, table, restaurant }) {
   const { dispatch, addToast } = useApp();
 
   const handleAction = (newStatus) => {
@@ -42,6 +42,7 @@ export default function AdminReservationRow({ reservation, table }) {
         </div>
 
         <div className="admin-res-details">
+          {restaurant && <span>📍 {restaurant.name} ({restaurant.city})</span>}
           <span><Calendar size={12} />{formatDate(reservation.date)}</span>
           <span><Clock size={12} />{formatTime(reservation.time)}</span>
           <span><Users size={12} />{reservation.partySize} guests</span>

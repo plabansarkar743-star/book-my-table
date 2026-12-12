@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Plus, Minus, ShoppingBag, Trash2, ArrowRight, Utensils } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Plus, Minus, ShoppingBag, Trash2, ArrowRight, Utensils, MapPin } from 'lucide-react';
 import { menuItems } from '../data/initialData';
 import { useApp, ACTIONS } from '../context/appState';
 import { calculateOrderTotals } from '../utils/helpers';
@@ -9,7 +9,7 @@ import './MenuPage.css';
 const categories = ['All', 'Starters', 'Mains', 'Desserts', 'Drinks'];
 
 export default function MenuPage() {
-  const { state, dispatch, addToast } = useApp();
+  const { state, dispatch, addToast, selectedRestaurant } = useApp();
   const navigate = useNavigate();
   const [activeCategory, setActiveCategory] = useState('All');
   const [vegOnly, setVegOnly] = useState(false);
@@ -26,25 +26,36 @@ export default function MenuPage() {
     return acc;
   }, {});
 
+  const restaurantTables = state.tables.filter(
+    (t) => t.restaurantId === selectedRestaurant?.id && t.status !== 'maintenance'
+  );
+  const restaurantOrders = state.orders.filter(
+    (o) => o.restaurantId === selectedRestaurant?.id
+  );
+
   const cartCount = state.cart.reduce((sum, item) => sum + item.quantity, 0);
   const totals = calculateOrderTotals(state.cart);
-  const selectedTableObj = state.tables.find((t) => t.id === state.cartTableId);
+  const selectedTableObj = restaurantTables.find((t) => t.id === state.cartTableId);
 
   const handleOrderNow = () => {
     if (state.cart.length === 0) {
       addToast('Add items to your cart first.', 'warning');
       return;
     }
-    if (!state.cartTableId) {
-      addToast('Please select your table at the top of the Cart, or book a table with this order.', 'warning');
+    if (!state.cartTableId || !selectedTableObj) {
+      addToast('Please select a table at this restaurant, or book a table with this order.', 'warning');
       return;
     }
     dispatch({
       type: ACTIONS.PLACE_TABLE_ORDER,
-      payload: { tableId: state.cartTableId, notes: state.cartNotes },
+      payload: {
+        restaurantId: selectedRestaurant?.id,
+        tableId: state.cartTableId,
+        notes: state.cartNotes,
+      },
     });
     addToast(
-      `Order sent to kitchen for Table ${selectedTableObj?.number || ''}!`,
+      `Order sent to ${selectedRestaurant?.name} kitchen for Table ${selectedTableObj.number}!`,
       'success'
     );
   };
@@ -59,9 +70,42 @@ export default function MenuPage() {
             Culinary <span className="gradient-text">Artistry</span>
           </h1>
           <p className="section-subtitle">
-            Browse dishes, build your Cart for a seated table, or carry your pre-order into a new table reservation.
+            Browse dishes for your selected restaurant, order directly to a table, or carry your pre-order into a booking.
           </p>
         </div>
+
+        {/* Active Restaurant Bar */}
+        {selectedRestaurant && (
+          <div className="glass-card menu-restaurant-bar">
+            <div className="menu-restaurant-info">
+              <span className="menu-restaurant-emoji">{selectedRestaurant.emoji}</span>
+              <div>
+                <strong>{selectedRestaurant.name}</strong>
+                <span className="text-muted text-sm">
+                  <MapPin size={12} /> {selectedRestaurant.area}, {selectedRestaurant.city} · {selectedRestaurant.cuisine}
+                </span>
+              </div>
+            </div>
+            <div className="menu-restaurant-actions">
+              <select
+                className="form-select"
+                style={{ width: 'auto', minWidth: 230 }}
+                value={selectedRestaurant.id}
+                onChange={(e) => dispatch({ type: ACTIONS.SELECT_RESTAURANT, payload: e.target.value })}
+                aria-label="Select restaurant"
+              >
+                {state.restaurants.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} ({r.area}, {r.city})
+                  </option>
+                ))}
+              </select>
+              <Link to="/restaurants" className="btn btn-secondary btn-sm">
+                Change Location
+              </Link>
+            </div>
+          </div>
+        )}
 
         {/* Filters */}
         <div className="menu-filters">
@@ -170,20 +214,18 @@ export default function MenuPage() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Select Table (for instant order)</label>
+              <label className="form-label">Select Table at {selectedRestaurant?.name}</label>
               <select
                 className="form-select"
                 value={state.cartTableId}
                 onChange={(e) => dispatch({ type: ACTIONS.SET_CART_TABLE, payload: e.target.value })}
               >
                 <option value="">Choose a table...</option>
-                {state.tables
-                  .filter((t) => t.status !== 'maintenance')
-                  .map((t) => (
-                    <option key={t.id} value={t.id}>
-                      Table {t.number} · {t.location} ({t.capacity} seats)
-                    </option>
-                  ))}
+                {restaurantTables.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    Table {t.number} · {t.location} ({t.capacity} seats)
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -264,11 +306,11 @@ export default function MenuPage() {
               </>
             )}
 
-            {state.orders.length > 0 && (
+            {restaurantOrders.length > 0 && (
               <div className="menu-recent-orders">
-                <div className="menu-recent-title">Recent Table Orders ({state.orders.length})</div>
-                {state.orders.slice(0, 2).map((order) => {
-                  const tbl = state.tables.find((t) => t.id === order.tableId);
+                <div className="menu-recent-title">Recent Orders at {selectedRestaurant?.name} ({restaurantOrders.length})</div>
+                {restaurantOrders.slice(0, 2).map((order) => {
+                  const tbl = restaurantTables.find((t) => t.id === order.tableId);
                   return (
                     <div key={order.id} className="menu-recent-row">
                       <span>{tbl ? `Table ${tbl.number}` : 'Table'} · {order.items.reduce((s, i) => s + i.quantity, 0)} items</span>

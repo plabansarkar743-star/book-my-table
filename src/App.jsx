@@ -3,6 +3,7 @@ import { AppProvider } from './context/AppContext';
 import Navbar from './components/Navbar';
 import ToastContainer from './components/Toast';
 import LandingPage from './pages/LandingPage';
+import RestaurantsPage from './pages/RestaurantsPage';
 import ReservationsPage from './pages/ReservationsPage';
 import MenuPage from './pages/MenuPage';
 import AdminPage from './pages/AdminPage';
@@ -20,6 +21,7 @@ export default function App() {
           <main className="main-content">
             <Routes>
               <Route path="/" element={<LandingPage />} />
+              <Route path="/restaurants" element={<RestaurantsPage />} />
               <Route path="/reservations" element={<ReservationsPage />} />
               <Route path="/menu" element={<MenuPage />} />
               <Route path="/admin" element={<AdminGuard><AdminPage /></AdminGuard>} />

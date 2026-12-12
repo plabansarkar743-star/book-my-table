@@ -1,6 +1,6 @@
 import { Link, NavLink } from 'react-router-dom';
 import { useState, useEffect } from 'react';
-import { UtensilsCrossed, Menu, X, ShieldCheck, ShoppingBag } from 'lucide-react';
+import { UtensilsCrossed, Menu, X, ShieldCheck, ShoppingBag, MapPin } from 'lucide-react';
 import { useApp } from '../context/appState';
 import './Navbar.css';
 
@@ -18,6 +18,7 @@ export default function Navbar() {
 
   const links = [
     { to: '/', label: 'Home' },
+    { to: '/restaurants', label: 'Restaurants' },
     { to: '/reservations', label: 'Reserve' },
     { to: '/menu', label: 'Menu' },
   ];
@@ -50,6 +51,10 @@ export default function Navbar() {
 
         {/* Right Actions */}
         <div className="navbar-actions">
+          <Link to="/restaurants" className="navbar-location-pill" title="Change location">
+            <MapPin size={13} />
+            <span>{state.selectedLocation === 'All' ? 'All WB Districts' : state.selectedLocation}</span>
+          </Link>
           <Link to="/menu" className="navbar-cart-btn" aria-label="View menu cart">
             <ShoppingBag size={15} />
             <span>Cart</span>
@@ -58,7 +63,7 @@ export default function Navbar() {
           <Link to="/admin" className="btn btn-sm navbar-admin-btn">
             <ShieldCheck size={15} /> Admin
           </Link>
-          <Link to="/reservations" className="btn btn-primary btn-sm">
+          <Link to="/restaurants" className="btn btn-primary btn-sm">
             Book a Table
           </Link>
         </div>
@@ -95,8 +100,13 @@ export default function Navbar() {
             </Link>
           </li>
           <li>
-            <Link to="/reservations" className="btn btn-primary w-full" style={{ justifyContent: 'center' }} onClick={() => setOpen(false)}>
-              Book a Table
+            <Link
+              to="/restaurants"
+              className="btn btn-primary w-full"
+              style={{ justifyContent: 'center' }}
+              onClick={() => setOpen(false)}
+            >
+              Find Restaurants &amp; Book
             </Link>
           </li>
         </ul>

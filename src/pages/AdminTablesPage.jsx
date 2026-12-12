@@ -12,7 +12,8 @@ const LOCATIONS = ['Window', 'Main Hall', 'Centre', 'Private', 'Banquet', 'Terra
 const EMPTY_TABLE = { number: '', capacity: 2, status: 'available', location: 'Main Hall' };
 
 export default function AdminTablesPage() {
-  const { state, dispatch, addToast } = useApp();
+  const { state, dispatch, addToast, selectedRestaurant } = useApp();
+  const [activeRestaurantId, setActiveRestaurantId] = useState(selectedRestaurant?.id || 'r1');
   const [view, setView] = useState('grid'); // 'grid' | 'floor'
   const [modalOpen, setModalOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -20,8 +21,15 @@ export default function AdminTablesPage() {
   const [formData, setFormData] = useState(EMPTY_TABLE);
   const [tableToDelete, setTableToDelete] = useState(null);
 
+  const activeRestaurant =
+    state.restaurants.find((r) => r.id === activeRestaurantId) || state.restaurants[0];
+  const restaurantTables = state.tables.filter((t) => t.restaurantId === activeRestaurant?.id);
+  const restaurantReservations = state.reservations.filter(
+    (r) => r.restaurantId === activeRestaurant?.id
+  );
+
   const openAdd = () => {
-    const nextNum = Math.max(0, ...state.tables.map((t) => t.number)) + 1;
+    const nextNum = Math.max(0, ...restaurantTables.map((t) => t.number)) + 1;
     setFormData({ ...EMPTY_TABLE, number: nextNum });
     setEditingTable(null);
     setModalOpen(true);
@@ -44,11 +52,11 @@ export default function AdminTablesPage() {
       addToast('Seating capacity must be between 1 and 20.', 'warning');
       return;
     }
-    const duplicate = state.tables.some(
+    const duplicate = restaurantTables.some(
       (t) => t.number === tableNumber && t.id !== editingTable?.id
     );
     if (duplicate) {
-      addToast(`Table ${tableNumber} already exists.`, 'warning');
+      addToast(`Table ${tableNumber} already exists at ${activeRestaurant?.name}.`, 'warning');
       return;
     }
     const payload = { ...formData, number: tableNumber, capacity };
@@ -58,9 +66,9 @@ export default function AdminTablesPage() {
     } else {
       dispatch({
         type: ACTIONS.ADD_TABLE,
-        payload: { ...payload, posX: 10, posY: 10 },
+        payload: { ...payload, restaurantId: activeRestaurant.id },
       });
-      addToast(`Table ${tableNumber} added.`, 'success');
+      addToast(`Table ${tableNumber} added to ${activeRestaurant?.name}.`, 'success');
     }
     setModalOpen(false);
   };
@@ -82,7 +90,7 @@ export default function AdminTablesPage() {
     addToast('Table status updated.', 'success');
   };
 
-  const grouped = state.tables.reduce((acc, t) => {
+  const grouped = restaurantTables.reduce((acc, t) => {
     acc[t.location] = acc[t.location] || [];
     acc[t.location].push(t);
     return acc;
@@ -98,10 +106,23 @@ export default function AdminTablesPage() {
             </Link>
             <div>
               <span className="section-eyebrow">Table Management</span>
-              <h1>Floor & Tables</h1>
+              <h1>Floor &amp; Tables</h1>
             </div>
           </div>
           <div className="admin-tables-actions">
+            <select
+              className="form-select"
+              style={{ width: 'auto', minWidth: 230 }}
+              value={activeRestaurant?.id || ''}
+              onChange={(e) => setActiveRestaurantId(e.target.value)}
+              aria-label="Select restaurant"
+            >
+              {state.restaurants.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} ({r.area}, {r.city})
+                </option>
+              ))}
+            </select>
             <div className="tab-bar">
               <button className={`tab-btn ${view === 'grid' ? 'active' : ''}`} onClick={() => setView('grid')}>Grid View</button>
               <button className={`tab-btn ${view === 'floor' ? 'active' : ''}`} onClick={() => setView('floor')}>Floor Plan</button>
@@ -115,7 +136,7 @@ export default function AdminTablesPage() {
         {/* Summary Bar */}
         <div className="table-summary-bar glass-card">
           {['available', 'occupied', 'maintenance'].map((s) => {
-            const count = state.tables.filter((t) => t.status === s).length;
+            const count = restaurantTables.filter((t) => t.status === s).length;
             return (
               <div key={s} className="table-summary-item">
                 <span className={`table-summary-dot dot-${s}`} />
@@ -126,11 +147,11 @@ export default function AdminTablesPage() {
           })}
           <div className="table-summary-divider" />
           <div className="table-summary-item">
-            <span className="table-summary-count">{state.tables.length}</span>
+            <span className="table-summary-count">{restaurantTables.length}</span>
             <span className="table-summary-label">Total Tables</span>
           </div>
           <div className="table-summary-item">
-            <span className="table-summary-count">{state.tables.reduce((s, t) => s + t.capacity, 0)}</span>
+            <span className="table-summary-count">{restaurantTables.reduce((s, t) => s + t.capacity, 0)}</span>
             <span className="table-summary-label">Total Seats</span>
           </div>
         </div>
@@ -165,8 +186,8 @@ export default function AdminTablesPage() {
         {view === 'floor' && (
           <div className="glass-card">
             <FloorPlan
-              tables={state.tables}
-              reservations={state.reservations}
+              tables={restaurantTables}
+              reservations={restaurantReservations}
               selectedDate={todayStr()}
               selectedTime={null}
             />
@@ -178,7 +199,7 @@ export default function AdminTablesPage() {
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={editingTable ? `Edit Table ${editingTable.number}` : 'Add New Table'}
+        title={editingTable ? `Edit Table ${editingTable.number}` : `Add Table — ${activeRestaurant?.name}`}
         footer={
           <>
             <button className="btn btn-ghost" onClick={() => setModalOpen(false)}>Cancel</button>
@@ -191,25 +212,42 @@ export default function AdminTablesPage() {
         <div className="table-form">
           <div className="form-group">
             <label className="form-label">Table Number *</label>
-            <input type="number" className="form-input" value={formData.number} min={1}
-              onChange={(e) => setFormData((p) => ({ ...p, number: Number(e.target.value) }))} />
+            <input
+              type="number"
+              className="form-input"
+              value={formData.number}
+              min={1}
+              onChange={(e) => setFormData((p) => ({ ...p, number: Number(e.target.value) }))}
+            />
           </div>
           <div className="form-group">
             <label className="form-label">Seating Capacity *</label>
-            <input type="number" className="form-input" value={formData.capacity} min={1} max={20}
-              onChange={(e) => setFormData((p) => ({ ...p, capacity: Number(e.target.value) }))} />
+            <input
+              type="number"
+              className="form-input"
+              value={formData.capacity}
+              min={1}
+              max={20}
+              onChange={(e) => setFormData((p) => ({ ...p, capacity: Number(e.target.value) }))}
+            />
           </div>
           <div className="form-group">
             <label className="form-label">Location</label>
-            <select className="form-select" value={formData.location}
-              onChange={(e) => setFormData((p) => ({ ...p, location: e.target.value }))}>
+            <select
+              className="form-select"
+              value={formData.location}
+              onChange={(e) => setFormData((p) => ({ ...p, location: e.target.value }))}
+            >
               {LOCATIONS.map((l) => <option key={l} value={l}>{l}</option>)}
             </select>
           </div>
           <div className="form-group">
             <label className="form-label">Status</label>
-            <select className="form-select" value={formData.status}
-              onChange={(e) => setFormData((p) => ({ ...p, status: e.target.value }))}>
+            <select
+              className="form-select"
+              value={formData.status}
+              onChange={(e) => setFormData((p) => ({ ...p, status: e.target.value }))}
+            >
               <option value="available">Available</option>
               <option value="occupied">Occupied</option>
               <option value="maintenance">Maintenance</option>
@@ -234,7 +272,7 @@ export default function AdminTablesPage() {
       >
         <p style={{ color: 'var(--color-text-muted)' }}>
           Are you sure you want to delete <strong style={{ color: 'var(--color-text)' }}>Table {tableToDelete?.number}</strong>?
-          This action cannot be undone and will also affect associated reservations.
+          This action cannot be undone and will cancel active reservations on this table.
         </p>
       </Modal>
     </div>

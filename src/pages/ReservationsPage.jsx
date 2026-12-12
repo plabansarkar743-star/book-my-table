@@ -1,14 +1,15 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Search, Calendar, Users, Clock, ChevronRight, CheckCircle,
-  LayoutGrid, Map, Plus, Minus, ShoppingBag,
+  LayoutGrid, Map, Plus, Minus, ShoppingBag, MapPin, Star,
 } from 'lucide-react';
 import { useApp, ACTIONS } from '../context/appState';
 import {
   getAvailableTables, isTableAvailable, generateTimeSlots,
   todayStr, formatDate, formatTime, calculateOrderTotals,
 } from '../utils/helpers';
-import { restaurantInfo, menuItems } from '../data/initialData';
+import { menuItems } from '../data/initialData';
 import TableCard from '../components/TableCard';
 import FloorPlan from '../components/FloorPlan';
 import ReservationCard from '../components/ReservationCard';
@@ -19,7 +20,7 @@ const STEPS = ['Search', 'Select Table', 'Pre-Order', 'Your Details'];
 const MENU_CATEGORIES = ['All', 'Starters', 'Mains', 'Desserts', 'Drinks'];
 
 export default function ReservationsPage() {
-  const { state, dispatch, addToast } = useApp();
+  const { state, dispatch, addToast, selectedRestaurant } = useApp();
   const [activeTab, setActiveTab] = useState('book'); // 'book' | 'mybookings'
   const [step, setStep] = useState(0);
   const [tableViewMode, setTableViewMode] = useState('floor'); // 'floor' | 'grid'
@@ -51,7 +52,15 @@ export default function ReservationsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
 
-  const allTimeSlots = generateTimeSlots(restaurantInfo.openingTime, restaurantInfo.closingTime);
+  const restaurantTables = state.tables.filter((t) => t.restaurantId === selectedRestaurant?.id);
+  const restaurantReservations = state.reservations.filter(
+    (r) => r.restaurantId === selectedRestaurant?.id
+  );
+
+  const allTimeSlots = generateTimeSlots(
+    selectedRestaurant?.openingTime || '11:00',
+    selectedRestaurant?.closingTime || '23:00'
+  );
   const now = new Date();
   const nowMins = now.getHours() * 60 + now.getMinutes();
   const timeSlots = criteria.date === todayStr()
@@ -64,7 +73,7 @@ export default function ReservationsPage() {
 
   const availableTables = effectiveTime
     ? getAvailableTables(
-        state.tables, state.reservations,
+        restaurantTables, restaurantReservations,
         criteria.date, effectiveTime, criteria.partySize, criteria.duration
       )
     : [];
@@ -75,6 +84,12 @@ export default function ReservationsPage() {
   const filteredMenu = menuCategory === 'All'
     ? menuItems
     : menuItems.filter((item) => item.category === menuCategory);
+
+  const handleRestaurantSwitch = (nextId) => {
+    dispatch({ type: ACTIONS.SELECT_RESTAURANT, payload: nextId });
+    setSelectedTable(null);
+    setStep(0);
+  };
 
   const handleSearch = () => {
     if (!criteria.date) {
@@ -116,7 +131,7 @@ export default function ReservationsPage() {
     e.preventDefault();
     const errs = validate();
     if (Object.keys(errs).length) { setErrors(errs); return; }
-    if (!isTableAvailable(selectedTable.id, criteria.date, effectiveTime, criteria.duration, state.reservations)) {
+    if (!isTableAvailable(selectedTable.id, criteria.date, effectiveTime, criteria.duration, restaurantReservations)) {
       addToast('That table is no longer available for this slot. Please choose another.', 'warning');
       setStep(1);
       return;
@@ -137,6 +152,7 @@ export default function ReservationsPage() {
         ...form,
         ...criteria,
         time: effectiveTime,
+        restaurantId: selectedRestaurant.id,
         tableId: selectedTable.id,
         ...(attachedPreOrder ? { preOrder: attachedPreOrder } : {}),
       };
@@ -146,6 +162,8 @@ export default function ReservationsPage() {
         dispatch({ type: ACTIONS.CLEAR_CART });
       }
       setLastBookingSummary({
+        restaurantName: selectedRestaurant.name,
+        restaurantLocation: `${selectedRestaurant.area}, ${selectedRestaurant.city}`,
         date: criteria.date,
         time: effectiveTime,
         partySize: criteria.partySize,
@@ -154,7 +172,7 @@ export default function ReservationsPage() {
       });
       setStep(4);
       setIsSubmitting(false);
-      addToast('Reservation submitted! We will confirm shortly.', 'success');
+      addToast(`Reservation submitted for ${selectedRestaurant.name}!`, 'success');
     }, 600);
   };
 
@@ -194,9 +212,46 @@ export default function ReservationsPage() {
           <span className="section-eyebrow">Book Your Experience</span>
           <h1 className="res-page-title">Restaurant Reservations</h1>
           <p className="text-muted">
-            Pick your date, choose your exact table on our 2D floor plan, and optionally pre-order dishes.
+            Select your preferred restaurant, pick your exact table on the 2D floor plan, and optionally pre-order dishes.
           </p>
         </div>
+
+        {/* Active Restaurant Banner */}
+        {selectedRestaurant && activeTab === 'book' && (
+          <div className="glass-card active-restaurant-banner">
+            <div className="active-restaurant-info">
+              <span className="active-restaurant-emoji">{selectedRestaurant.emoji}</span>
+              <div>
+                <div className="active-restaurant-title">
+                  <h3>{selectedRestaurant.name}</h3>
+                  <span className="active-restaurant-rating">
+                    <Star size={12} fill="currentColor" /> {selectedRestaurant.rating}
+                  </span>
+                </div>
+                <p className="text-muted text-sm">
+                  <MapPin size={12} /> {selectedRestaurant.area}, {selectedRestaurant.city} · {selectedRestaurant.cuisine} · {restaurantTables.length} tables
+                </p>
+              </div>
+            </div>
+            <div className="active-restaurant-controls">
+              <select
+                className="form-select active-restaurant-select"
+                value={selectedRestaurant.id}
+                onChange={(e) => handleRestaurantSwitch(e.target.value)}
+                aria-label="Switch restaurant"
+              >
+                {state.restaurants.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} ({r.area}, {r.city})
+                  </option>
+                ))}
+              </select>
+              <Link to="/restaurants" className="btn btn-secondary btn-sm">
+                Browse Nearby
+              </Link>
+            </div>
+          </div>
+        )}
 
         {/* Tab Bar */}
         <div className="tab-bar-wrap">
@@ -236,7 +291,7 @@ export default function ReservationsPage() {
             {/* Step 0: Search */}
             {step === 0 && (
               <div className="glass-card res-search animate-fade-in">
-                <h2 className="res-search-title">Find Your Table</h2>
+                <h2 className="res-search-title">Find Your Table at {selectedRestaurant?.name}</h2>
                 <div className="res-search-grid">
                   <div className="form-group">
                     <label className="form-label"><Calendar size={13} /> Date</label>
@@ -272,7 +327,7 @@ export default function ReservationsPage() {
                       value={criteria.partySize}
                       onChange={(e) => setCriteria((p) => ({ ...p, partySize: Number(e.target.value) }))}
                     >
-                      {Array.from({ length: restaurantInfo.maxPartySize }, (_, i) => i + 1).map((n) => (
+                      {Array.from({ length: selectedRestaurant?.maxPartySize || 12 }, (_, i) => i + 1).map((n) => (
                         <option key={n} value={n}>{n} {n === 1 ? 'Guest' : 'Guests'}</option>
                       ))}
                     </select>
@@ -303,7 +358,7 @@ export default function ReservationsPage() {
                   <div>
                     <h2>Select Your Table</h2>
                     <p className="text-muted">
-                      {formatDate(criteria.date)} · {formatTime(effectiveTime)} · {criteria.partySize} guests · {availableTables.length} available
+                      {selectedRestaurant?.name} · {formatDate(criteria.date)} · {formatTime(effectiveTime)} · {criteria.partySize} guests · {availableTables.length} available
                     </p>
                   </div>
                   <div className="res-step-controls">
@@ -331,16 +386,19 @@ export default function ReservationsPage() {
                   <div className="empty-state glass-card">
                     <div className="empty-state-icon">🪑</div>
                     <h3>No Tables Available</h3>
-                    <p>No tables match your criteria. Try a different time or party size.</p>
-                    <button className="btn btn-secondary mt-4" onClick={() => setStep(0)}>Adjust Search</button>
+                    <p>No tables match your criteria at {selectedRestaurant?.name}. Try another time or browse nearby restaurants.</p>
+                    <div className="flex justify-center gap-3 mt-4">
+                      <button className="btn btn-secondary" onClick={() => setStep(0)}>Adjust Search</button>
+                      <Link to="/restaurants" className="btn btn-primary">Browse Other Restaurants</Link>
+                    </div>
                   </div>
                 ) : (
                   <>
                     {tableViewMode === 'floor' ? (
                       <div className="glass-card">
                         <FloorPlan
-                          tables={state.tables}
-                          reservations={state.reservations}
+                          tables={restaurantTables}
+                          reservations={restaurantReservations}
                           selectedDate={criteria.date}
                           selectedTime={effectiveTime}
                           duration={criteria.duration}
@@ -402,7 +460,7 @@ export default function ReservationsPage() {
                   <div>
                     <h2>Pre-Order Menu (Optional)</h2>
                     <p className="text-muted">
-                      Table {selectedTable.number} ({selectedTable.location}) · Have dishes ready when you arrive, or skip.
+                      {selectedRestaurant?.name} · Table {selectedTable.number} ({selectedTable.location}) · Have dishes ready on arrival, or skip.
                     </p>
                   </div>
                   <button className="btn btn-ghost btn-sm" onClick={() => setStep(1)}>← Change Table</button>
@@ -488,28 +546,26 @@ export default function ReservationsPage() {
                         No dishes selected yet. You can add items or skip straight to your details.
                       </p>
                     ) : (
-                      <>
-                        <div className="summary-items">
-                          {state.cart.map((item) => (
-                            <div key={item.id} className="summary-item">
-                              <span>{item.quantity}× {item.name}</span>
-                              <strong>₹{(item.price * item.quantity).toLocaleString('en-IN')}</strong>
-                            </div>
-                          ))}
-                          <div className="summary-item">
-                            <span>Subtotal</span>
-                            <strong>₹{cartTotals.subtotal.toLocaleString('en-IN')}</strong>
+                      <div className="summary-items">
+                        {state.cart.map((item) => (
+                          <div key={item.id} className="summary-item">
+                            <span>{item.quantity}× {item.name}</span>
+                            <strong>₹{(item.price * item.quantity).toLocaleString('en-IN')}</strong>
                           </div>
-                          <div className="summary-item">
-                            <span>GST (18%)</span>
-                            <strong>₹{cartTotals.gst.toLocaleString('en-IN')}</strong>
-                          </div>
-                          <div className="summary-item summary-total">
-                            <span>Total</span>
-                            <strong>₹{cartTotals.total.toLocaleString('en-IN')}</strong>
-                          </div>
+                        ))}
+                        <div className="summary-item">
+                          <span>Subtotal</span>
+                          <strong>₹{cartTotals.subtotal.toLocaleString('en-IN')}</strong>
                         </div>
-                      </>
+                        <div className="summary-item">
+                          <span>GST (18%)</span>
+                          <strong>₹{cartTotals.gst.toLocaleString('en-IN')}</strong>
+                        </div>
+                        <div className="summary-item summary-total">
+                          <span>Total</span>
+                          <strong>₹{cartTotals.total.toLocaleString('en-IN')}</strong>
+                        </div>
+                      </div>
                     )}
 
                     <div className="flex flex-col gap-2">
@@ -599,20 +655,18 @@ export default function ReservationsPage() {
                 <div className="res-booking-summary glass-card">
                   <h3>Booking Summary</h3>
                   <div className="summary-items">
+                    <div className="summary-item"><span>Restaurant</span><strong>{selectedRestaurant?.name}</strong></div>
+                    <div className="summary-item"><span>Location</span><strong>{selectedRestaurant?.area}, {selectedRestaurant?.city}</strong></div>
                     <div className="summary-item"><span>Date</span><strong>{formatDate(criteria.date)}</strong></div>
                     <div className="summary-item"><span>Time</span><strong>{formatTime(effectiveTime)}</strong></div>
                     <div className="summary-item"><span>Duration</span><strong>{criteria.duration} min</strong></div>
                     <div className="summary-item"><span>Guests</span><strong>{criteria.partySize}</strong></div>
-                    <div className="summary-item"><span>Table</span><strong>Table {selectedTable.number}</strong></div>
-                    <div className="summary-item"><span>Location</span><strong>{selectedTable.location}</strong></div>
-                    <div className="summary-item"><span>Capacity</span><strong>{selectedTable.capacity} seats</strong></div>
+                    <div className="summary-item"><span>Table</span><strong>Table {selectedTable.number} ({selectedTable.location})</strong></div>
                     {includePreOrder && state.cart.length > 0 && (
-                      <>
-                        <div className="summary-item">
-                          <span>Pre-Order ({cartCount} items)</span>
-                          <strong>₹{cartTotals.total.toLocaleString('en-IN')}</strong>
-                        </div>
-                      </>
+                      <div className="summary-item">
+                        <span>Pre-Order ({cartCount} items)</span>
+                        <strong>₹{cartTotals.total.toLocaleString('en-IN')}</strong>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -626,6 +680,8 @@ export default function ReservationsPage() {
                 <h2>Reservation Submitted!</h2>
                 <p>Thank you! Your reservation request has been received. We&apos;ll confirm via email shortly.</p>
                 <div className="confirmed-details">
+                  <div className="summary-item"><span>Restaurant</span><strong>{lastBookingSummary.restaurantName}</strong></div>
+                  <div className="summary-item"><span>Location</span><strong>{lastBookingSummary.restaurantLocation}</strong></div>
                   <div className="summary-item"><span>Date</span><strong>{formatDate(lastBookingSummary.date)}</strong></div>
                   <div className="summary-item"><span>Time</span><strong>{formatTime(lastBookingSummary.time)}</strong></div>
                   <div className="summary-item"><span>Table</span><strong>Table {lastBookingSummary.tableNumber}</strong></div>
@@ -660,7 +716,7 @@ export default function ReservationsPage() {
           <div className="res-flow animate-fade-in">
             <div className="glass-card res-lookup">
               <h2>Find Your Bookings</h2>
-              <p className="text-muted">Enter your email address to view your reservations.</p>
+              <p className="text-muted">Enter your email address to view your reservations across all restaurants.</p>
               <form className="res-lookup-form" onSubmit={handleLookup}>
                 <input
                   type="email"
@@ -688,11 +744,13 @@ export default function ReservationsPage() {
                     <div className="res-results-grid">
                       {lookupResult.map((r) => {
                         const table = state.tables.find((t) => t.id === r.tableId);
+                        const restaurant = state.restaurants.find((rest) => rest.id === r.restaurantId);
                         return (
                           <ReservationCard
                             key={r.id}
                             reservation={r}
                             table={table}
+                            restaurant={restaurant}
                             onCancel={handleCancel}
                             isCustomerView={true}
                           />

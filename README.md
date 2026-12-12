@@ -155,9 +155,10 @@ Built with a custom **dark glassmorphism** theme:
 
 | Path | Page | Description |
 |------|------|-------------|
-| `/` | Landing | Hero, features, stats |
-| `/reservations` | Reservations | Book a table / lookup |
-| `/menu` | Menu | Full menu with filters |
+| `/` | Landing | Hero location search, two-phone app showcase, stats |
+| `/restaurants` | Restaurants | GPS / city-based restaurant discovery & filtering |
+| `/reservations` | Reservations | 2D floor plan booking, pre-order & lookup |
+| `/menu` | Menu | Full menu with table cart & GST calculation |
 | `/admin` | Admin Dashboard | PIN auth + KPIs |
 | `/admin/tables` | Table Manager | CRUD + floor plan |
 | `/admin/reservations` | Booking Manager | All reservations |

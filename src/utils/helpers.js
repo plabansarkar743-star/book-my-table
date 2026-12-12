@@ -5,6 +5,16 @@ export const generateId = () =>
   `${Date.now().toString(36)}-${Math.random().toString(36).substr(2, 9)}`;
 
 /**
+ * Format a Date object as YYYY-MM-DD in local time
+ */
+export const formatLocalDate = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+/**
  * Format a date string (YYYY-MM-DD) to a readable form
  */
 export const formatDate = (dateStr) => {
@@ -31,19 +41,40 @@ export const formatTime = (timeStr) => {
 };
 
 /**
- * Format a Date object as YYYY-MM-DD in local time
- */
-export const formatLocalDate = (date = new Date()) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
-/**
  * Get today's date as YYYY-MM-DD string (local time)
  */
 export const todayStr = () => formatLocalDate(new Date());
+
+/**
+ * Calculate Haversine distance in km between two coordinates
+ */
+export const calculateDistanceKm = (lat1, lng1, lat2, lng2) => {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(R * c * 10) / 10;
+};
+
+/**
+ * Find the closest supported city to the given GPS coordinates
+ */
+export const findNearestCity = (lat, lng, cities) => {
+  let nearest = cities[0];
+  let minDistance = Infinity;
+  for (const city of cities) {
+    const dist = calculateDistanceKm(lat, lng, city.lat, city.lng);
+    if (dist < minDistance) {
+      minDistance = dist;
+      nearest = city;
+    }
+  }
+  return { city: nearest, distanceKm: minDistance };
+};
 
 /**
  * Check if a table is available for a given date/time/duration
@@ -64,7 +95,6 @@ export const isTableAvailable = (tableId, date, time, duration = 90, reservation
     const eStart = eHour * 60 + eMin;
     const eEnd = eStart + (res.duration || 90);
 
-    // Check overlap
     return rStart < eEnd && rEnd > eStart;
   });
 };
@@ -128,7 +158,7 @@ export const generateTimeSlots = (openingTime = '11:00', closingTime = '23:00', 
   const [openH, openM] = openingTime.split(':').map(Number);
   const [closeH, closeM] = closingTime.split(':').map(Number);
   let current = openH * 60 + openM;
-  const end = closeH * 60 + closeM - 90; // Last booking 90min before close
+  const end = closeH * 60 + closeM - 90;
 
   while (current <= end) {
     const h = Math.floor(current / 60);

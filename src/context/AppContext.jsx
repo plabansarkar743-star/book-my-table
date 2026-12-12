@@ -1,13 +1,21 @@
 import { useReducer, useEffect, useCallback, useState } from 'react';
-import { initialTables, initialReservations } from '../data/initialData';
+import {
+  initialRestaurants,
+  initialTables,
+  initialReservations,
+  createDefaultTablesForRestaurant,
+} from '../data/initialData';
 import { generateId, calculateOrderTotals } from '../utils/helpers';
 import { AppContext, ACTIONS } from './appState';
 
 // ─── Storage Keys ────────────────────────────────────────────────────────────
-const STORAGE_KEY_TABLES = 'bmt_tables';
-const STORAGE_KEY_RESERVATIONS = 'bmt_reservations';
-const STORAGE_KEY_CART = 'bmt_cart';
-const STORAGE_KEY_ORDERS = 'bmt_orders';
+const STORAGE_KEY_RESTAURANTS = 'bmt_restaurants_v5';
+const STORAGE_KEY_TABLES = 'bmt_tables_v5';
+const STORAGE_KEY_RESERVATIONS = 'bmt_reservations_v5';
+const STORAGE_KEY_CART = 'bmt_cart_v5';
+const STORAGE_KEY_ORDERS = 'bmt_orders_v5';
+const STORAGE_KEY_SELECTED_RESTAURANT = 'bmt_selected_restaurant';
+const STORAGE_KEY_LOCATION = 'bmt_selected_location';
 const STORAGE_KEY_ADMIN_AUTH = 'bmt_admin_auth';
 
 const loadFromStorage = (key, fallback) => {
@@ -28,6 +36,99 @@ const saveToStorage = (key, value) => {
 // ─── Reducer ─────────────────────────────────────────────────────────────────
 function appReducer(state, action) {
   switch (action.type) {
+    case ACTIONS.SELECT_RESTAURANT: {
+      const nextId = action.payload;
+      const hasTables = state.tables.some((t) => t.restaurantId === nextId);
+      const tables = hasTables
+        ? state.tables
+        : [...state.tables, ...createDefaultTablesForRestaurant(nextId, 1)];
+      const clearTable = state.cartTableId && !tables.some((t) => t.id === state.cartTableId && t.restaurantId === nextId);
+      return {
+        ...state,
+        selectedRestaurantId: nextId,
+        tables,
+        cartTableId: clearTable ? '' : state.cartTableId,
+      };
+    }
+    case ACTIONS.SET_LOCATION:
+      return { ...state, selectedLocation: action.payload };
+    case ACTIONS.SET_USER_COORDS:
+      return { ...state, userCoords: action.payload };
+    case ACTIONS.SET_DETECTED_LOCALITY:
+      return { ...state, detectedLocality: action.payload };
+    case ACTIONS.MERGE_LIVE_RESTAURANTS: {
+      const incoming = action.payload || [];
+      if (incoming.length === 0) return state;
+
+      // Preserve curated restaurants plus any live OSM restaurant that has bookings, orders, or is active
+      const protectedIds = new Set([
+        state.selectedRestaurantId,
+        ...state.reservations.map((r) => r.restaurantId),
+        ...state.orders.map((o) => o.restaurantId),
+      ]);
+      const retained = state.restaurants.filter((r) => !r.isLiveOsm || protectedIds.has(r.id));
+      const retainedIds = new Set(retained.map((r) => r.id));
+      const newOnes = incoming.filter((r) => !retainedIds.has(r.id));
+
+      const nextRestaurants = [...newOnes, ...retained];
+      const nextRestaurantIds = new Set(nextRestaurants.map((r) => r.id));
+      const retainedTables = state.tables.filter((t) => nextRestaurantIds.has(t.restaurantId));
+      const existingTableRests = new Set(retainedTables.map((t) => t.restaurantId));
+      const newTables = newOnes
+        .filter((r) => !existingTableRests.has(r.id))
+        .flatMap((r) => createDefaultTablesForRestaurant(r.id, 1));
+
+      return {
+        ...state,
+        restaurants: nextRestaurants,
+        tables: [...retainedTables, ...newTables],
+      };
+    }
+    case ACTIONS.ADD_RESTAURANT: {
+      const id = generateId();
+      const restaurant = {
+        ...action.payload,
+        id,
+        rating: action.payload.rating || 4.7,
+        reviewCount: action.payload.reviewCount || 1,
+        openingTime: action.payload.openingTime || '11:00',
+        closingTime: action.payload.closingTime || '23:00',
+        maxPartySize: action.payload.maxPartySize || 12,
+        emoji: action.payload.emoji || '🍽️',
+        accent: action.payload.accent || '#ef4b3f',
+      };
+      const starterTables = createDefaultTablesForRestaurant(id, 1);
+      return {
+        ...state,
+        restaurants: [...state.restaurants, restaurant],
+        tables: [...state.tables, ...starterTables],
+      };
+    }
+    case ACTIONS.DELETE_RESTAURANT: {
+      const targetId = action.payload;
+      if (state.restaurants.length <= 1) return state;
+      const restaurants = state.restaurants.filter((r) => r.id !== targetId);
+      const removedTableIds = new Set(
+        state.tables.filter((t) => t.restaurantId === targetId).map((t) => t.id)
+      );
+      const tables = state.tables.filter((t) => t.restaurantId !== targetId);
+      const reservations = state.reservations.filter((r) => r.restaurantId !== targetId);
+      const orders = state.orders.filter((o) => o.restaurantId !== targetId);
+      const selectedRestaurantId =
+        state.selectedRestaurantId === targetId
+          ? (restaurants[0]?.id || '')
+          : state.selectedRestaurantId;
+      const cartTableId = removedTableIds.has(state.cartTableId) ? '' : state.cartTableId;
+      return {
+        ...state,
+        restaurants,
+        tables,
+        reservations,
+        orders,
+        selectedRestaurantId,
+        cartTableId,
+      };
+    }
     case ACTIONS.ADD_RESERVATION: {
       const reservation = {
         ...action.payload,
@@ -134,6 +235,7 @@ function appReducer(state, action) {
       const totals = calculateOrderTotals(state.cart);
       const order = {
         id: generateId(),
+        restaurantId: action.payload.restaurantId || state.selectedRestaurantId,
         tableId: action.payload.tableId,
         items: state.cart,
         notes: action.payload.notes || state.cartNotes || '',
@@ -154,14 +256,27 @@ function appReducer(state, action) {
 }
 
 export function AppProvider({ children }) {
-  const [state, dispatch] = useReducer(appReducer, null, () => ({
-    tables: loadFromStorage(STORAGE_KEY_TABLES, initialTables),
-    reservations: loadFromStorage(STORAGE_KEY_RESERVATIONS, initialReservations),
-    cart: loadFromStorage(STORAGE_KEY_CART, []),
-    orders: loadFromStorage(STORAGE_KEY_ORDERS, []),
-    cartTableId: '',
-    cartNotes: '',
-  }));
+  const [state, dispatch] = useReducer(appReducer, null, () => {
+    const restaurants = loadFromStorage(STORAGE_KEY_RESTAURANTS, initialRestaurants);
+    const savedSelected = loadFromStorage(STORAGE_KEY_SELECTED_RESTAURANT, restaurants[0]?.id || 'r1');
+    const selectedRestaurantId = restaurants.some((r) => r.id === savedSelected)
+      ? savedSelected
+      : (restaurants[0]?.id || 'r1');
+
+    return {
+      restaurants,
+      tables: loadFromStorage(STORAGE_KEY_TABLES, initialTables),
+      reservations: loadFromStorage(STORAGE_KEY_RESERVATIONS, initialReservations),
+      cart: loadFromStorage(STORAGE_KEY_CART, []),
+      orders: loadFromStorage(STORAGE_KEY_ORDERS, []),
+      selectedRestaurantId,
+      selectedLocation: loadFromStorage(STORAGE_KEY_LOCATION, 'All'),
+      userCoords: null,
+      detectedLocality: '',
+      cartTableId: '',
+      cartNotes: '',
+    };
+  });
 
   const [toasts, setToasts] = useState([]);
   const [adminAuthenticated, setAdminAuthenticated] = useState(() => {
@@ -173,10 +288,13 @@ export function AppProvider({ children }) {
   });
 
   // Persist to localStorage
+  useEffect(() => { saveToStorage(STORAGE_KEY_RESTAURANTS, state.restaurants); }, [state.restaurants]);
   useEffect(() => { saveToStorage(STORAGE_KEY_TABLES, state.tables); }, [state.tables]);
   useEffect(() => { saveToStorage(STORAGE_KEY_RESERVATIONS, state.reservations); }, [state.reservations]);
   useEffect(() => { saveToStorage(STORAGE_KEY_CART, state.cart); }, [state.cart]);
   useEffect(() => { saveToStorage(STORAGE_KEY_ORDERS, state.orders); }, [state.orders]);
+  useEffect(() => { saveToStorage(STORAGE_KEY_SELECTED_RESTAURANT, state.selectedRestaurantId); }, [state.selectedRestaurantId]);
+  useEffect(() => { saveToStorage(STORAGE_KEY_LOCATION, state.selectedLocation); }, [state.selectedLocation]);
 
   const setAdminAuth = useCallback((value) => {
     setAdminAuthenticated(value);
@@ -197,9 +315,20 @@ export function AppProvider({ children }) {
     }, 3500);
   }, []);
 
+  const selectedRestaurant =
+    state.restaurants.find((r) => r.id === state.selectedRestaurantId) || state.restaurants[0];
+
   return (
     <AppContext.Provider
-      value={{ state, dispatch, toasts, addToast, adminAuthenticated, setAdminAuth }}
+      value={{
+        state,
+        dispatch,
+        toasts,
+        addToast,
+        adminAuthenticated,
+        setAdminAuth,
+        selectedRestaurant,
+      }}
     >
       {children}
     </AppContext.Provider>

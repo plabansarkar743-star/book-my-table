@@ -2,15 +2,19 @@ import { Calendar, Clock, Users, Phone, Mail, MessageSquare } from 'lucide-react
 import StatusBadge from './StatusBadge';
 import { formatDate, formatTime } from '../utils/helpers';
 
-export default function ReservationCard({ reservation, table, onCancel, isCustomerView = true }) {
+export default function ReservationCard({ reservation, table, restaurant, onCancel, isCustomerView = true }) {
   const canCancel = ['pending', 'confirmed'].includes(reservation.status);
 
   return (
     <div className="res-card">
       <div className="res-card-header">
         <div>
-          <div className="res-card-name">{reservation.customerName}</div>
-          <div className="res-card-id">#{reservation.id.slice(0, 8).toUpperCase()}</div>
+          <div className="res-card-name">
+            {restaurant ? restaurant.name : reservation.customerName}
+          </div>
+          <div className="res-card-id">
+            {restaurant ? `${restaurant.area}, ${restaurant.city} · ` : ''}#{reservation.id.slice(0, 8).toUpperCase()}
+          </div>
         </div>
         <StatusBadge status={reservation.status} />
       </div>
