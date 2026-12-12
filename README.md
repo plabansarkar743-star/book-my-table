@@ -1,10 +1,11 @@
 # 🍽️ Book My Table
 
-> A premium **Restaurant Reservation & Table Management System** built with React 19 + Vite.
+> A **Location-Based Multi-Restaurant Discovery, 2D Floor Plan Reservation & Menu Pre-Ordering System** covering all **23 districts of West Bengal**, built with React 19 + Vite 8.
 
 ![Book My Table](https://img.shields.io/badge/React-19-61DAFB?style=flat&logo=react)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat&logo=vite)
 ![React Router](https://img.shields.io/badge/React_Router-7-CA4245?style=flat&logo=reactrouter)
+![JavaScript](https://img.shields.io/badge/JavaScript-ES6%2B-F7DF1E?style=flat&logo=javascript)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat)
 
 ---
@@ -14,30 +15,28 @@
 ### 👥 Customer Features
 | Feature | Description |
 |---------|-------------|
-| 📅 **Smart Availability Search** | Filter tables by date, time, party size, and duration |
-| 🪑 **Interactive Table Selection** | Browse available tables with visual seat indicators |
-| 📝 **Multi-Step Reservation Form** | Step-by-step booking with validation |
-| 🔍 **Booking Lookup** | Find your reservations by email address |
-| ❌ **Cancel Reservations** | Self-cancel pending or confirmed bookings |
-| 🍽️ **Menu Showcase** | Browse the full menu with category filters and veg toggle |
+| 📍 **Location & District Discovery** | Covers all **23 districts of West Bengal** with locality/town filter chips (`Park Street`, `Salt Lake`, `Barasat`, `Madhyamgram`, `Siliguri`, `Durgapur`, etc.) |
+| 🛰️ **Live GPS Nearby Search** | Uses Browser Geolocation + OpenStreetMap (`Nominatim` & `Overpass API`) to detect your locality and fetch real nearby restaurants with distance (`km`) |
+| 🗺️ **Interactive 2D Floor Plan** | Visual dining hall layout (`Window & Terrace`, `Main Hall & Banquet`, `Private Dining`) with zone pills, capacity chairs, and coral highlight selection |
+| 📅 **Smart Availability Search** | Filter tables by date, remaining local time slots, party size, and duration with overlap checking |
+| 🛒 **Menu Cart & Pre-Ordering** | Add dishes with `+ / -` quantity steppers, order notes, automatic 18% GST calculation, instant table ordering, or optional pre-order during reservation |
+| 🔍 **Booking Lookup & Self-Cancel** | Look up reservations across all restaurants by email and cancel pending/confirmed bookings |
 
 ### 🔧 Admin Features
 | Feature | Description |
 |---------|-------------|
-| 🔒 **PIN-Protected Access** | Secure admin panel (default PIN: `1234`) |
-| 📊 **Dashboard KPIs** | Real-time stats: today's bookings, pending, seated, occupancy |
-| 🗺️ **Visual Floor Plan** | Color-coded table layout with live occupancy |
-| ➕ **Table Management** | Add, edit, delete tables; toggle status (available/occupied/maintenance) |
-| 📋 **Reservation Management** | View all reservations with search, filter by status/date, sort |
-| ✅ **Workflow Actions** | Confirm → Seat → Complete reservation lifecycle |
-| 🗑️ **Cleanup** | Bulk-delete cancelled reservations |
+| 🔒 **PIN-Protected Admin Routes** | Unified `AdminGuard` protecting `/admin`, `/admin/tables`, and `/admin/reservations` via `sessionStorage` (default PIN: `1234`) |
+| 🏪 **Partner Restaurant Management** | Filter dashboard by restaurant, **Add** new partner restaurants (auto-provisioning 9 starter tables), and **Delete** restaurants with confirmation |
+| 📊 **Dashboard KPIs** | Live metrics for today's bookings, pending confirmations, seated tables, occupancy rate, and platform quick stats |
+| ➕ **Table & Floor Plan Manager** | Add, edit, and delete tables per restaurant; switch between grid and 2D floor plan views; toggle `available` / `occupied` / `maintenance` |
+| 📋 **Reservation Workflow** | Filter by restaurant, search, status, and date; advance bookings (`Confirm → Seat → Complete`) with automatic table status sync; bulk-clear cancelled bookings |
 
 ---
 
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Node.js 18+ 
+- Node.js 18+
 - npm 9+
 
 ### Installation
@@ -62,37 +61,41 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
 ```
 Book_my_table/
 ├── public/
-│   └── favicon.svg
+│   ├── favicon.svg
+│   └── icons.svg
 ├── src/
 │   ├── context/
-│   │   ├── appState.js          # Context, ACTIONS, and useApp hook
-│   │   └── AppContext.jsx       # Global state provider (useReducer + Context API)
+│   │   ├── appState.js                    # Context, ACTIONS constants, and useApp hook
+│   │   └── AppContext.jsx                 # Global state provider (useReducer + localStorage)
 │   ├── data/
-│   │   └── initialData.js       # Seed data: tables, reservations, menu, restaurant info
+│   │   └── initialData.js                 # 23 WB districts, 35 curated restaurants, tables, menu, seed bookings
 │   ├── utils/
-│   │   └── helpers.js           # Date/time helpers, availability checker, status colors
+│   │   ├── helpers.js                     # Local date/time helpers, Haversine distance, availability & GST totals
+│   │   └── nearbyLookup.js                # OpenStreetMap Nominatim reverse geocoding & Overpass nearby search
 │   ├── components/
-│   │   ├── AdminGuard.jsx       # PIN protection wrapper for admin routes
-│   │   ├── Navbar.jsx / .css    # Responsive navbar with mobile drawer
-│   │   ├── Modal.jsx            # Reusable modal with backdrop
-│   │   ├── Toast.jsx            # Toast notification system
-│   │   ├── StatusBadge.jsx      # Color-coded status pill
-│   │   ├── TableCard.jsx / .css # Table card with selection and status controls
-│   │   ├── ReservationCard.jsx / .css     # Customer-facing booking card
-│   │   ├── AdminReservationRow.jsx / .css # Admin reservation row with actions
-│   │   └── FloorPlan.jsx / .css # Visual floor plan grouped by location
+│   │   ├── AdminGuard.jsx                 # PIN protection wrapper for all /admin* routes
+│   │   ├── Navbar.jsx / .css              # Deep navy navbar with location pill, cart badge & mobile drawer
+│   │   ├── Modal.jsx                      # Reusable modal with backdrop
+│   │   ├── Toast.jsx                      # Toast notification system
+│   │   ├── StatusBadge.jsx                # Color-coded status pill
+│   │   ├── TableCard.jsx / .css           # Table card with selection and status controls
+│   │   ├── ReservationCard.jsx / .css     # Customer booking card (with restaurant & pre-order details)
+│   │   ├── AdminReservationRow.jsx / .css # Admin reservation row with lifecycle actions
+│   │   └── FloorPlan.jsx / .css           # Interactive 2D dining hall floor plan with chairs & zone pills
 │   ├── pages/
-│   │   ├── LandingPage.jsx / .css          # Hero, features, CTA
-│   │   ├── ReservationsPage.jsx / .css     # Multi-step reservation flow + lookup
-│   │   ├── MenuPage.jsx / .css             # Menu with category filter + veg toggle
-│   │   ├── AdminPage.jsx / .css            # PIN auth + dashboard
-│   │   ├── AdminTablesPage.jsx / .css      # Table CRUD + floor plan
-│   │   └── AdminReservationsPage.jsx / .css # All reservations with filters
-│   ├── App.jsx                  # Router + layout
-│   ├── App.css                  # App-level styles (toasts, modals)
-│   ├── index.css                # Global design system (CSS custom properties)
-│   └── main.jsx                 # React entry point
-├── index.html                   # HTML shell with SEO meta
+│   │   ├── LandingPage.jsx / .css         # Hero district/GPS search, featured venues & two-phone app showcase
+│   │   ├── RestaurantsPage.jsx / .css     # 23-district & locality restaurant discovery + live GPS lookup
+│   │   ├── ReservationsPage.jsx / .css    # 4-step reservation flow (Search → 2D Floor Plan → Pre-Order → Details) + lookup
+│   │   ├── MenuPage.jsx / .css            # Menu with category/veg filters & sticky table Cart
+│   │   ├── AdminPage.jsx / .css           # Multi-restaurant KPIs + Add/Delete partner restaurants
+│   │   ├── AdminTablesPage.jsx / .css     # Per-restaurant table CRUD + 2D floor plan view
+│   │   └── AdminReservationsPage.jsx / .css # Multi-restaurant reservation search, filter & cleanup
+│   ├── App.jsx                            # Router + AdminGuard layout
+│   ├── App.css                            # App-level layout, toasts & modals
+│   ├── index.css                          # Global design system (CSS custom properties)
+│   └── main.jsx                           # React entry point
+├── .oxlintrc.json                         # Oxlint configuration
+├── index.html                             # HTML shell with SEO meta tags
 ├── package.json
 ├── vite.config.js
 └── README.md
@@ -103,51 +106,49 @@ Book_my_table/
 ## 🏗️ Architecture
 
 ### State Management
-- **Context API + useReducer** for global state
-- **localStorage** persistence — all data survives page refresh
-- No backend required — runs entirely in the browser
+- **React Context API + `useReducer`** (`src/context/AppContext.jsx` + `src/context/appState.js`)
+- **`localStorage` + `sessionStorage`** persistence — runs 100% in the browser without requiring a separate backend server
+- **OpenStreetMap integration** — live GPS locality detection (`Nominatim`) and nearby venue discovery (`Overpass API`) with automatic curated fallback
 
 ### State Shape
 ```js
 {
-  tables: Table[],           // All restaurant tables
-  reservations: Reservation[] // All bookings
+  restaurants: Restaurant[],     // Curated + live discovered venues
+  tables: Table[],               // Tables scoped by restaurantId
+  reservations: Reservation[],   // Bookings scoped by restaurantId & tableId (with optional preOrder)
+  cart: CartItem[],              // Active food cart items
+  orders: TableOrder[],          // Placed table orders
+  selectedRestaurantId: string,  // Currently active restaurant
+  selectedLocation: string,      // 'All' | 'Near Me' | West Bengal district name
+  userCoords: { lat, lng } | null,
+  detectedLocality: string,
+  cartTableId: string,
+  cartNotes: string
 }
 ```
 
 ### Reservation Lifecycle
 ```
 pending → confirmed → seated → completed
-       ↘                             
+       ↘
          cancelled (at any stage)
 ```
-
-### Data Flow
-```
-AppContext (useReducer)
-    ↓ dispatch(ACTION)
-  appReducer → new state
-    ↓
-  useEffect → localStorage
-    ↓
-  Components re-render
-```
+*(Seating a guest automatically marks their table `occupied`; completing or cancelling a `seated` booking returns an `occupied` table to `available`.)*
 
 ---
 
 ## 🎨 Design System
 
-Built with a custom **dark glassmorphism** theme:
+Built with a clean **Light Coral & Deep Navy** UI theme (`src/index.css`):
 
 | Token | Value |
 |-------|-------|
-| Primary color | `#c9a96e` (warm gold) |
-| Background | `#080b14` (deep navy) |
-| Surface | `#0f1420` |
-| Glass blur | `blur(20px)` |
-| Font | Inter + Playfair Display |
-| Border radius | `6px` – `28px` |
-| Animations | fade-in, float, pulse-glow, shimmer |
+| Primary Coral | `#ef4b3f` (`--color-primary`) |
+| Deep Navy | `#1d2b4f` (`--color-navy`) |
+| Page Background | `#f8fafc` (`--color-bg`) |
+| Card Surface | `#ffffff` (`--color-surface`) |
+| Typography | `Inter` + `Playfair Display` |
+| Border Radius | `6px` – `24px` |
 
 ---
 
@@ -155,13 +156,13 @@ Built with a custom **dark glassmorphism** theme:
 
 | Path | Page | Description |
 |------|------|-------------|
-| `/` | Landing | Hero location search, two-phone app showcase, stats |
-| `/restaurants` | Restaurants | GPS / city-based restaurant discovery & filtering |
-| `/reservations` | Reservations | 2D floor plan booking, pre-order & lookup |
-| `/menu` | Menu | Full menu with table cart & GST calculation |
-| `/admin` | Admin Dashboard | PIN auth + KPIs |
-| `/admin/tables` | Table Manager | CRUD + floor plan |
-| `/admin/reservations` | Booking Manager | All reservations |
+| `/` | Landing | Hero district/GPS search, featured venues, and interactive two-phone showcase |
+| `/restaurants` | Restaurants | All 23 West Bengal districts, locality chips, live GPS nearby search & filters |
+| `/reservations` | Reservations | 2D floor plan booking, optional menu pre-order, confirmation & email lookup |
+| `/menu` | Menu | Restaurant-scoped menu with sticky table Cart & 18% GST calculation |
+| `/admin` | Admin Dashboard | PIN-protected KPIs & Partner Restaurant Add/Delete manager |
+| `/admin/tables` | Table Manager | Per-restaurant table CRUD + 2D floor plan |
+| `/admin/reservations` | Booking Manager | Multi-restaurant reservation filtering, lifecycle actions & cleanup |
 
 ---
 
@@ -169,23 +170,24 @@ Built with a custom **dark glassmorphism** theme:
 
 Default PIN: **`1234`**
 
-Navigate to `/admin` and enter the PIN to access the management panel.
+Navigate to `/admin` (or any `/admin/*` route) and enter the PIN to unlock management routes for the active browser session.
 
-> **Note**: The PIN is stored in `src/data/initialData.js` and can be changed by modifying `restaurantInfo.adminPin`.
+> **Note**: The PIN is stored in `src/data/initialData.js` under `restaurantInfo.adminPin`.
 
 ---
 
-## 📦 Tech Stack
+## 📦 Languages & Tech Stack
 
-| Package | Version | Purpose |
-|---------|---------|---------|
-| `react` | 19.x | UI framework |
-| `react-dom` | 19.x | DOM rendering |
-| `react-router-dom` | 7.x | Client-side routing |
-| `lucide-react` | latest | Icon library |
-| `date-fns` | latest | Date utilities |
-| `vite` | 8.x | Build tool + dev server |
-| `oxlint` | latest | Fast linter |
+| Technology | Version / Role | Purpose |
+|------------|----------------|---------|
+| **JavaScript (ES6+ / JSX)** | Core language | Application logic, state reducer, and React components |
+| **HTML5 & CSS3** | Markup & styling | Semantic layout and custom CSS design system |
+| `react` / `react-dom` | `19.x` | UI framework & DOM rendering |
+| `react-router-dom` | `7.x` | Client-side routing |
+| `lucide-react` | `1.x` | SVG icon library |
+| `vite` | `8.x` | Build tool + dev server |
+| `oxlint` | `1.x` | Fast JavaScript/React linter |
+| **Browser Geolocation + OpenStreetMap** | Web APIs | Live GPS coordinates, Nominatim reverse geocoding & Overpass nearby search |
 
 ---
 
@@ -200,70 +202,19 @@ npm run lint     # Run oxlint
 
 ---
 
-## 📸 Pages Overview
-
-### 🏠 Landing Page
-- Animated gradient hero with floating orbs
-- Live restaurant stats (tables, capacity, availability)
-- Feature highlights with hover animations
-- Call-to-action section
-
-### 📅 Reservations Page
-- **Step 1**: Date, time, party size, duration picker
-- **Step 2**: Available table cards with seat indicators
-- **Step 3**: Customer form with validation
-- **Step 4**: Booking confirmation screen
-- **My Bookings tab**: Email lookup for existing reservations
-
-### 🍽️ Menu Page
-- Category filters (All / Starters / Mains / Desserts / Drinks)
-- Vegetarian-only toggle
-- Animated menu cards with emoji, description, and price
-
-### 🔒 Admin Dashboard
-- PIN-protected access
-- 4 KPI cards with live data
-- Today's upcoming reservations
-- Table status overview (all 12 tables)
-- Quick stats summary
-
-### 🗺️ Table Management
-- Grid view: all tables grouped by location with status controls
-- Floor plan view: color-coded visual layout
-- Add/Edit/Delete table modals
-
-### 📋 Reservation Management
-- Full list with search (name/email/phone)
-- Filter by status (pending/confirmed/seated/completed/cancelled)
-- Date filter + sort options
-- Inline action buttons per reservation lifecycle stage
-- Bulk-delete cancelled reservations
-
----
-
 ## 🌟 Data Persistence
 
-All data is stored in **browser localStorage**:
-- `bmt_tables` — table definitions and statuses
-- `bmt_reservations` — all reservation records
+Data is persisted in **browser `localStorage`** (and admin PIN unlock state in `sessionStorage`):
+- `bmt_restaurants_v5` — curated & live partner restaurants
+- `bmt_tables_v5` — table definitions and statuses per restaurant
+- `bmt_reservations_v5` — reservation records (including attached pre-orders)
+- `bmt_cart_v5` — active cart items
+- `bmt_orders_v5` — placed table orders
+- `bmt_selected_restaurant` / `bmt_selected_location` — active restaurant & district selection
 
-The app ships with **seed data**: 12 pre-configured tables (2–12 person capacity) and 4 sample reservations across today, tomorrow, and the day after.
+The app ships with **seed data**: **35 curated restaurants across all 23 districts of West Bengal** (9 tables each) and 4 sample reservations.
 
-To reset to seed data, clear localStorage:
-```js
-localStorage.removeItem('bmt_tables');
-localStorage.removeItem('bmt_reservations');
-```
-
----
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create your feature branch: `git checkout -b feature/amazing-feature`
-3. Commit your changes: `git commit -m 'Add amazing feature'`
-4. Push to the branch: `git push origin feature/amazing-feature`
-5. Open a Pull Request
+To reset to seed data, clear `bmt_*` keys in browser `localStorage`.
 
 ---
 
@@ -274,5 +225,5 @@ This project is licensed under the MIT License.
 ---
 
 <p align="center">
-  Made with ❤️ using React 19 + Vite
+  Made with ❤️ using React 19 + Vite 8
 </p>
